@@ -1,46 +1,58 @@
 ---
 name: write-changeset
-description: Write or update a change set (changeset) file for a pull request or branch. Use when the user says to write, add, update, or run the change set or changeset for a PR/branch before merge. If the repo has no changeset workflow, install it with setup-release-kit first.
+description: Write or update the one changeset a PR carries, as patch notes describing what people will see, and validate it. Use when the user asks to write, add, update, check or run the changeset (change set) for a PR or branch, or before opening a PR that changes what people see. If the repo has no changeset workflow, install it with setup-release-kit first.
 license: MIT
 metadata:
-  version: "0.1.0"
+  version: "2.0.0"
 ---
 
-# Write Change Set
+# Write Changeset
 
-Use this skill when the user wants the PR or branch to carry a changeset before merge.
+Every PR that changes what people see or do carries **one** `.changeset/<slug>.md`. It becomes the
+`CHANGELOG.md` entry and the GitHub Release text **word for word**, so write it as published copy.
+This is the release-kit v2 format, installed by `setup-release-kit`. The repo's own rules are in
+`.changeset/README.md` and `docs/changesets.md`, and its areas in `release.config.ts`.
 
-## First Checks
+## First checks
 
-1. Read repo instructions such as `AGENTS.md`, `CLAUDE.md`, and release docs.
-2. Detect existing workflow files: `.changeset/`, `CHANGELOG.md`, package scripts, release scripts, PR template, and tests.
-3. Inspect the branch or PR diff before writing anything.
-4. If the workflow already exists, follow the repo's local commands and file format.
+1. Read `AGENTS.md` or `CLAUDE.md`, `.changeset/README.md` and `docs/changesets.md`.
+2. No `.changeset/` workflow → stop and suggest `setup-release-kit`. Don't scaffold from here.
+3. A repo still on release-kit v1 (`category:` frontmatter) or its own fork → follow that repo's
+   format and command, and mention that `setup-release-kit` can migrate it to v2.
 
-## Normal Workflow
+## Steps
 
-1. Find an existing branch-local `.changeset/*.md` file. Update it when it belongs to this PR.
-2. If none exists and the PR needs one, create exactly one pending changeset file.
-3. Choose the smallest defensible type: `major`, `minor`, or `patch`.
-4. Choose the changelog category used by the repo, usually `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`, `Security`, `Migration Notes`, `App Author Notes`, `Known Issues`, or `Upgrade Notes`.
-5. Write the note in user-facing language describing the final result of the PR.
-6. Run the repo's changeset validation command, such as `pnpm changeset:check-pr`.
+1. Read the branch's change: `git diff origin/main...HEAD`, and the PR description if there is one.
+2. Decide whether it needs one. Tests only, refactors with no visible change, docs, CI and tooling
+   don't. Then say so and suggest the `skip-changeset` label (`gh pr edit --add-label
+   skip-changeset`) instead of writing a note.
+3. Look for this branch's own changeset: `npm run changeset:status -- --branch-only`. Update it if
+   there is one. Otherwise create `.changeset/<kebab-case-result>.md`, one per area if the PR
+   visibly changes two. Format: `references/changeset-format.md`, template:
+   `assets/changeset-template.md`.
+   - **type:** `major` removes or breaks something people rely on, `minor` adds a capability,
+     `patch` fixes something (copy and visual fixes too). Pick the smallest that's true.
+   - **area:** one of the areas in `release.config.ts`, for the part of the product people see the
+     change in. `general` only for what fits nowhere else. If the change belongs to a part the
+     list lacks, ask the user before adding an area.
+   - **lines:** patch notes, one per visible change, each starting with Added, Fixed, Improved,
+     Changed or Removed: "Fixed an issue that resulted in …", "Fixed multiple issues with …,
+     including:" with `  - ` sub-points, "Added …". One sentence, no full stop, 200 characters at
+     most, in the product's own words, about what people see, never the implementation.
+   - **headline:** add `headline: true` only when the user says it's a headline change, or it's
+     clearly the release's main news. Ask if unsure.
+4. `npm run changeset:check-pr` must pass. It's the PR's Changeset check.
+5. Commit the changeset with the change it describes.
 
 ## Boundaries
 
-- Do not edit `CHANGELOG.md`.
-- Do not bump versions.
-- Do not move files into `.changeset/released/`.
-- Do not create tags, pushes, or GitHub Releases.
-- If the PR does not need a changeset, say that directly and explain the reason.
-
-## Missing Workflow
-
-If the repo does not have a changeset workflow, stop and tell the user to install it with
-the `setup-release-kit` skill. That skill owns the canonical scripts, CI gate, and release
-tooling; this skill only writes notes into an installed workflow. Do not scaffold from here.
+- Never edit `CHANGELOG.md`, bump a version, or touch `.changeset/released/`. Releases do that
+  (the `prepare-release` skill).
+- One changeset per PR, with a line per visible change. A PR that visibly changes two areas gets
+  one changeset per area instead, since each file has one `area`.
+- Don't create tags, pushes or GitHub Releases.
 
 ## References
 
-- For file format rules, read `references/changeset-format.md`.
-- For prompt and output examples, read `references/examples.md`.
+- `references/changeset-format.md`: the format and what the check enforces.
+- `references/examples.md`: good and bad notes.

@@ -1,9 +1,6 @@
 ---
-type: minor
-category: Added
-link:
+type: patch
+area: general
 ---
 
-Describe the user-facing result in one sentence.
-
-- Add details only when they help users, app authors, or operators.
+- Fixed an issue that resulted in …

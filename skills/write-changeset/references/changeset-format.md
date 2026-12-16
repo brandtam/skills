@@ -1,44 +1,39 @@
-# Changeset Format
+# Changeset format (release-kit v2)
 
-Default pending changesets live directly under `.changeset/`:
+A changeset is `.changeset/<kebab-case-name>.md`: frontmatter, then a list.
 
 ```markdown
 ---
-type: minor
-category: Added
-link: "#123"
+type: patch # major | minor | patch
+area: settings # one of the areas in release.config.ts
+headline: true # optional
 ---
 
-Add saved dashboard filters so users can return to common report views.
-
-- Existing reports keep their current filter behavior.
-- Saved filters are available from the report toolbar.
+- Fixed an issue that resulted in a saved filter disappearing after a reload
+- Fixed multiple issues with exports, including:
+  - Dates in the wrong time zone
+  - Empty rows at the end
 ```
 
-## Fields
+## Frontmatter
 
-- `type`: required. Use `major`, `minor`, or `patch`.
-- `category`: optional when repo tooling has defaults. Prefer Keep a Changelog categories.
-- `link`: optional. A PR, issue, or discussion link. Quote issue-number style
-  refs (`link: "#123"`) so the value is also valid YAML. The bundled CLI still
-  reads legacy `issue`/`pr` fields, but write `link` for new changesets and
-  migrate old fields to `link` when editing an existing changeset.
+- `type`: the SemVer bump. A release takes the highest pending type.
+- `area`: the heading the lines print under. Areas print in `release.config.ts` order, after
+  "Headline Changes".
+- `headline: true`: the lines print under "Headline Changes" instead of their area. Keep it for
+  the one or two changes that matter most.
 
-The first body line is the changelog summary. Keep it short, concrete, and user-facing.
+## Lines
 
-## Type Selection
+`npm run changeset:check` enforces:
 
-- `major`: breaking public contracts, removed released workflows, required data migrations, dropped documented runtime support.
-- `minor`: new workflows, new capabilities, backwards-compatible public contract additions, deprecations.
-- `patch`: bug fixes, security fixes that preserve public contracts, copy/visual/browser fixes, dependency fixes with no behavior change.
+- Every line at the left margin starts with `Added`, `Fixed`, `Improved`, `Changed` or `Removed`,
+  followed by a space.
+- No line or sub-point ends with `.` or `!`.
+- No line or sub-point is over 200 characters. Split it, or list the specifics as sub-points.
+- Sub-points are indented `  - ` under a line. Other indented text, or a sub-point with no line
+  above it, is an error.
+- At least one line. The filename is kebab-case markdown.
 
-## Wording Rules
-
-- Describe the shipped result, not implementation steps.
-- Prefer active, concrete language.
-- Avoid internal-only phrasing like "refactor", "wire up", "plumb", or "cleanup" unless that is genuinely what users see.
-- Include migration, app-author, operator, or security notes when those readers need action.
-
-## When To Skip
-
-Do not add a changeset for test-only changes, internal refactors with no public behavior change, typo fixes in internal docs, or lockfile churn with no shipped effect.
+The check can't enforce tone. Write about the **result** people see, in the product's own words,
+never the implementation.

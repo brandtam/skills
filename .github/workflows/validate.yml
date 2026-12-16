@@ -34,3 +34,16 @@ jobs:
             fi
           done
           exit $fail
+
+  release-kit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # The kit has no dependencies. Node 22.18+ runs its TypeScript directly.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Test release-kit v2
+        run: npm test

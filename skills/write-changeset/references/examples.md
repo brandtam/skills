@@ -1,58 +1,52 @@
 # Examples
 
-## User Prompts
+## Prompts
 
 ```text
 Write the changeset for this PR.
-```
-
-```text
 Add the changeset for this branch before I merge it.
-```
-
-```text
 Update the changeset now that the PR is ready.
 ```
 
-```text
-Run the changeset workflow for this PR.
-```
-
-## Good Changeset
+## Good
 
 ```markdown
 ---
 type: minor
-category: Added
-link: "#214"
+area: chart
+headline: true
 ---
 
-Add saved dashboard filters so users can return to common report views.
-
-- Saved filters appear in the report toolbar.
-- Existing reports keep their current filter behavior.
+- Added Teleport to any dock on the chart
+- Fixed an issue that resulted in Autopilot stopping short of Friday Harbor
 ```
-
-## Patch Changeset
 
 ```markdown
 ---
 type: patch
-category: Fixed
-link: "#238"
+area: settings
 ---
 
-Keep the settings dialog open after failed validation so users can correct invalid fields.
+- Fixed multiple issues with exports, including:
+  - Dates in the wrong time zone
+  - Empty rows at the end
 ```
 
-## Skip Response
+## Bad, and why
+
+| Line                                                       | Problem                                  |
+| ---------------------------------------------------------- | ---------------------------------------- |
+| `- Refactor the export pipeline`                           | Implementation, and no result people see |
+| `- Fix export dates.`                                      | Starts with "Fix", ends with a full stop |
+| `- Added memoized selectors to speed up the chart`         | Jargon. Say "Improved how quickly …"     |
+| `- Fixed bugs`                                             | Says nothing about what went wrong       |
+| `- Added exports, and also fixed dates and the empty rows` | Several changes on one line              |
+
+## No changeset
+
+A PR that only changes tests, CI, docs or tooling needs none:
 
 ```text
-I did not add a changeset. This branch only updates unit test coverage and does not change shipped behavior or public docs.
-```
-
-## Missing Workflow Response
-
-```text
-This repo does not have a changeset workflow installed yet. Run the setup-release-kit skill to install it, then I can write the first changeset for this branch.
+This PR changes only the test suite, so it doesn't need a changeset. Add the skip-changeset
+label: gh pr edit --add-label skip-changeset
 ```

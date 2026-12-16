@@ -1,55 +1,49 @@
-# Release Workflow
+# Release workflow (release-kit v2)
 
-Use the repo's local command names when they differ from these defaults.
+## What the scripts do
 
-## Default Commands
+| Step                         | Command                         | Changes                                                                                     |
+| ---------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------- |
+| Preview                      | `npm run release`               | Nothing                                                                                     |
+| Release PR                   | `npm run release -- --yes`      | `release/vX.Y.Z` branch, version bump, `CHANGELOG.md`, notes moved, push, PR                |
+| Tag preview                  | `npm run release:tag`           | Nothing                                                                                     |
+| Tag                          | `npm run release:tag -- --yes`  | Annotated `vX.Y.Z` on the release merge, pushed to origin                                   |
+| Production and Release (CI)  | the tag push                    | Deploy production (with the kit's `ci.yml`), then the GitHub Release from `CHANGELOG.md`    |
 
-```bash
-pnpm changeset:check
-pnpm changeset:version -- --dry-run
-pnpm test:unit
-pnpm build
-pnpm changeset:version -- --yes
-git add package.json CHANGELOG.md .changeset/
-git commit -m "chore: release vX.Y.Z"
-git tag -a vX.Y.Z -m "vX.Y.Z"
-git push origin main --follow-tags
-```
+## The use-up step
 
-The only default command above that mutates release files is:
+`changeset:version --yes`, which `release` runs:
 
-```bash
-pnpm changeset:version -- --yes
-```
+1. Takes the highest pending `type`: major over minor over patch.
+2. Bumps `package.json`, both versions in `package-lock.json`, and every `versionFiles` entry in
+   `release.config.ts`.
+3. Prepends `## X.Y.Z - YYYY-MM-DD` to `CHANGELOG.md` (the releaser's local date): "Headline
+   Changes" first, then one section per area in `release.config.ts` order, each line copied word
+   for word.
+4. Moves the notes to `.changeset/released/X.Y.Z/`. A clash there stops it before anything
+   changes.
 
-It should:
+## The release commit
 
-1. Read pending `.changeset/*.md`.
-2. Validate file format.
-3. Compute the highest SemVer bump.
-4. Prepend the matching version section to `CHANGELOG.md`.
-5. Update the project version source.
-6. Move consumed changesets into `.changeset/released/<version>/`.
+`release:tag` and CI agree on which commit is the release: the newest first-parent commit on
+`main` that bumped the version and changed `CHANGELOG.md`, which is the merge (or squash) of the
+release PR. The tag goes there, not on the tip of `main`, so:
 
-## Review After Mutation
+- a PR merged after the release ships in the next release, not this one
+- a note merged while the release PR was open stays pending for the next release
+- a later edit to the changelog's wording is not mistaken for a release
 
-Inspect:
+Before deploying, CI regenerates the tagged version's changelog section from
+`.changeset/released/X.Y.Z/` and requires an exact match, so the published text is the authors'
+text.
 
-- version file changed to the previewed version
-- `CHANGELOG.md` has the new section at the top
-- entries are grouped and worded clearly
-- consumed notes moved under `.changeset/released/<version>/`
-- no unrelated files changed
+## Recovery
 
-It is acceptable to edit changelog wording after generation. Keep archived source changesets committed.
-
-## Hotfixes
-
-For urgent patch releases:
-
-1. Branch from the release base.
-2. Fix the issue.
-3. Add a patch changeset.
-4. Merge or apply the fix.
-5. Consume that changeset into a patch release.
-6. Publish a new tag. Do not move an existing tag.
+- **Release PR is stale or failed CI:** close it, delete `release/vX.Y.Z` on origin and locally,
+  fix main through a normal PR, run `npm run release` again.
+- **`release:tag` push failed:** the script deletes its local tag, so fix the cause (auth, branch
+  protection on tags) and run it again.
+- **Production deploy failed:** the tag stays. Re-run the failed job after fixing setup, or ship a
+  patch release for a code problem. Tags are immutable.
+- **Two releases close together:** only the newest release deploys. Pushing an older tag after a
+  newer release has merged fails the stale check without deploying.

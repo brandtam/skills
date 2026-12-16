@@ -1,0 +1,193 @@
+# release-kit v2 — starter from brandtam/skills (skills/setup-release-kit). Repo-owned: adapt the
+# lines marked ADAPT and keep the rest. See docs/changesets.md.
+name: CI
+
+# One path from pull request to production:
+#   • pull request     → checks only, no credentials
+#   • push to `main`   → checks, then deploy STAGING
+#   • push tag `v*`    → checks, then deploy PRODUCTION, then publish the GitHub Release from that
+#                        version's CHANGELOG.md section
+# `npm run release:tag` pushes the tag after a release PR merges. Nothing else deploys production.
+#
+# One-time setup (docs/changesets.md): the repository variable CLOUDFLARE_ACCOUNT_ID, and the
+# secret CLOUDFLARE_API_TOKEN in the `staging` and `production` environments, with production
+# limited to `v*` tags. Don't connect Cloudflare Workers Builds, or a merge would skip the tag.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+# A new push to a pull request replaces its running checks. Pushes to main and tags each get
+# their own group, so nothing here ever cancels a deploy.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  checks:
+    name: checks
+    if: github.event.deleted != true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      deploy: ${{ steps.fresh.outputs.deploy }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          # Check out the commit directly so checkout keeps the annotated tag object.
+          ref: ${{ github.ref_type == 'tag' && github.sha || '' }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 26
+          cache: npm # ADAPT: this repo's package manager (npm, pnpm or yarn), or drop it for bun
+
+      - name: Check the release tag
+        if: github.ref_type == 'tag'
+        run: node scripts/release-notes.ts verify "$GITHUB_REF_NAME"
+
+      - run: node scripts/changesets.ts validate
+
+      # ADAPT: this repo's install, checks and build. The build must write the folder named in
+      # release.config.ts `deploy.assets`.
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+      - name: Dry-run every Worker without credentials
+        run: node scripts/deploy.ts check
+
+      # Only the newest main commit deploys staging. Checking here, before the deploy job queues,
+      # keeps an older run from taking the newer run's place in the queue.
+      - name: Decide whether to deploy
+        id: fresh
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          main="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
+          if [[ "$main" == "$GITHUB_SHA" ]]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::main has moved on to $main, so the newer run deploys staging."
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  deploy:
+    name: deploy
+    needs: checks
+    if: >-
+      github.event_name == 'push' && needs.checks.outputs.deploy == 'true' &&
+      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment:
+      name: ${{ github.ref_type == 'tag' && 'production' || 'staging' }}
+      # ADAPT: each environment's address.
+      url: ${{ github.ref_type == 'tag' && 'https://example.com' || 'https://staging.example.com' }}
+    # Deploys to one environment run one at a time, in order. A running deploy is never cancelled,
+    # and `queue: max` keeps every waiting deploy instead of replacing the pending one, so an older
+    # run can't push a newer one out of the queue. Stale ones then stop at the check below.
+    concurrency:
+      group: deploy-${{ github.ref_type == 'tag' && 'production' || 'staging' }}
+      cancel-in-progress: false
+      queue: max
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ github.ref_type == 'tag' && github.sha || '' }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 26
+          cache: npm # ADAPT: this repo's package manager (npm, pnpm or yarn), or drop it for bun
+
+      # ADAPT: the same install and build as the checks job.
+      - run: npm ci
+      - run: npm run build
+
+      # Checked again inside the queue, after the build and right before uploading, against a fresh
+      # copy of main. A stale staging run stops quietly, since the newer run deploys. A stale
+      # production tag fails: a newer release has already merged.
+      - name: Reject stale deployments
+        id: fresh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+            git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
+              fetch --quiet --no-tags origin +refs/heads/main:refs/remotes/origin/main
+            node scripts/release-notes.ts verify "$GITHUB_REF_NAME"
+            echo "stale=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          main="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
+          if [[ "$main" == "$GITHUB_SHA" ]]; then
+            echo "stale=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::main has moved on to $main since $GITHUB_SHA, so the newer run deploys staging."
+            echo "stale=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Deploy to Cloudflare
+        if: steps.fresh.outputs.stale == 'false'
+        env:
+          TARGET: ${{ github.ref_type == 'tag' && 'production' || 'staging' }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: node scripts/deploy.ts "$TARGET" --yes
+
+  release:
+    name: publish GitHub Release
+    needs: deploy
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 26
+
+      # The notes are the tagged CHANGELOG.md section, word for word. There is no fallback to
+      # notes generated from commits: without a section, this fails.
+      - name: Publish the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          node scripts/release-notes.ts notes "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
+          if draft="$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft 2>/dev/null)"; then
+            if [[ "$draft" == true ]]; then
+              gh release edit "$GITHUB_REF_NAME" --draft=false --verify-tag --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"
+            else
+              echo "Release $GITHUB_REF_NAME is already published, so skipping."
+            fi
+          else
+            gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"
+          fi

@@ -1,103 +1,159 @@
 ---
 name: setup-release-kit
-description: Install or upgrade the portable changeset-and-release workflow (release kit) in a repo — changeset per PR, CI gate, two-phase tag-based releases, archived notes. Use when the user asks to set up, install, add, migrate to, or update the release kit / changeset workflow in a repository.
+description: Install, migrate to or upgrade release-kit v2 in a repo. It adds patch-note changesets per PR, a CI gate, a generated CHANGELOG.md, a release PR and an annotated vX.Y.Z tag, and optionally staged Cloudflare deploys (main to staging, tag to production) that publish the GitHub Release. Use when the user asks to set up, add, install, migrate to or update the release kit, changesets, the changelog, versioning, releases or staged deploys in a repository.
 license: MIT
 metadata:
-  version: "1.0.0"
+  version: "2.0.0"
 ---
 
 # Setup Release Kit
 
-Install the canonical changeset-and-release workflow into the current repo, or upgrade an
-existing copy. The canonical files live in this skill's `assets/` directory and are copied
-**verbatim** — repo-specific behavior belongs only in `package.json` scripts and
-tag-triggered workflows, never inside the copied scripts.
+Install the canonical changeset-and-release workflow, release-kit v2, into the current repo, or
+bring an existing copy up to date. Every personal repo releases the same way, so don't port
+another repo's fork: copy from this skill's `assets/`.
 
-## Scope — say this to the user up front
-
-**The kit ends at the pushed tag.** It owns: changeset per PR, the CI gate, version bump,
-`CHANGELOG.md`, archiving notes to `.changeset/released/<version>/`, and pushing the
-annotated tag `vX.Y.Z`. It never deploys or publishes anything. Anything downstream must be
-a repo-owned workflow triggered by `on: push: tags`.
+**The flow:** every PR that people would notice carries one `.changeset/*.md` patch note. `npm
+run release` opens a `release/vX.Y.Z` PR that uses the notes up into `CHANGELOG.md` and bumps the
+version. After it merges, `npm run release:tag` pushes an annotated `vX.Y.Z` on the release merge.
+With the optional deploy part, every merge to `main` deploys staging, the tag deploys production,
+and CI then publishes the GitHub Release from that changelog section, word for word.
 
 ## What gets installed
 
-| Asset | Destination | Notes |
-| --- | --- | --- |
-| `assets/scripts/changesets.mjs` | `scripts/changesets.mjs` | Zero-dependency CLI |
-| `assets/scripts/lib/changesets.mjs` | `scripts/lib/changesets.mjs` | Core library |
-| `assets/scripts/release.mjs` | `scripts/release.mjs` | Phase 1: release PR |
-| `assets/scripts/release-tag.mjs` | `scripts/release-tag.mjs` | Phase 2: push tag |
-| `assets/changeset-readme.md` | `.changeset/README.md` | Format reference |
-| `assets/workflows/changeset.yml` | `.github/workflows/changeset.yml` | PR gate (no install step needed) |
-| `assets/workflows/release-on-tag.yml` | `.github/workflows/release-on-tag.yml` | **Optional** — offer it |
-| `assets/workflows/deploy-on-tag.yml` | `.github/workflows/deploy-on-tag.yml` | **Starter stub** — offer only if no tag-triggered workflow exists |
+Files marked **verbatim** are identical in every repo and carry a `release-kit v2` stamp. Never
+customize them: a repo that needs different behavior is a kit change in this skill. Files marked
+**starter** belong to the repo once copied.
 
-The library's test suite lives at `tests/changesets.test.mjs` in this skill (run with
-`node --test`); it is not installed into target repos.
+| Asset                                 | Destination                        | Kind                                             |
+| ------------------------------------- | ---------------------------------- | ------------------------------------------------ |
+| `assets/scripts/*.ts`                 | `scripts/`                         | verbatim                                         |
+| `assets/scripts/lib/*.ts`             | `scripts/lib/`                     | verbatim                                         |
+| `assets/changeset-readme.md`          | `.changeset/README.md`             | verbatim                                         |
+| `assets/workflows/changeset.yml`      | `.github/workflows/changeset.yml`  | verbatim                                         |
+| `assets/release.config.ts`            | `release.config.ts`                | starter: product, areas, version files, deploys |
+| `assets/docs/changesets.md`           | `docs/changesets.md`               | starter: fill in the `ADAPT` parts               |
+| `assets/workflows/ci.yml`             | `.github/workflows/ci.yml`         | starter, with deploys: adapt the `ADAPT` lines   |
+| `assets/cloudflare.config.ts`         | `cloudflare.config.ts`             | starter, with deploys                            |
+| `assets/workflows/release-on-tag.yml` | `.github/workflows/release-on-tag.yml` | verbatim, only without the kit's deploys     |
 
-Plus these `package.json` scripts (merge, don't clobber):
+Also create `CHANGELOG.md` if it is missing:
+`# Changelog\n\nWhat changed in each release of <product>. Generated from .changeset/ by npm run release.\n`.
+
+Add these `package.json` scripts. Merge them; if a name collides, show the conflict and ask.
 
 ```json
-"changeset": "node scripts/changesets.mjs",
-"changeset:add": "node scripts/changesets.mjs add",
-"changeset:status": "node scripts/changesets.mjs status",
-"changeset:check": "node scripts/changesets.mjs validate",
-"changeset:check-pr": "node scripts/changesets.mjs validate --branch-only --require-pending",
-"changeset:version": "node scripts/changesets.mjs version",
-"release": "node scripts/release.mjs",
-"release:tag": "node scripts/release-tag.mjs"
+"changeset": "node scripts/changesets.ts",
+"changeset:add": "node scripts/changesets.ts add",
+"changeset:status": "node scripts/changesets.ts status",
+"changeset:check": "node scripts/changesets.ts validate",
+"changeset:check-pr": "node scripts/changesets.ts validate --branch-only --require-pending",
+"changeset:version": "node scripts/changesets.ts version",
+"release": "node scripts/release.ts",
+"release:tag": "node scripts/release-tag.ts"
 ```
 
-## First checks
+With deploys, also add `"cf:check": "node scripts/deploy.ts check"`,
+`"deploy:staging": "node scripts/deploy.ts staging"` and
+`"deploy:production": "node scripts/deploy.ts production"`. A repo that already runs scripts with
+`tsx` or `bun` may use that instead of `node`. The scripts work under all three.
 
-1. Confirm you are at a repo root with `package.json` and a git remote. The scripts assume
-   a `main` default branch, GitHub, and the `gh` CLI; flag any mismatch before proceeding.
-2. Inspect what release tooling exists: `.changeset/`, `@changesets/cli` in dependencies,
-   `CHANGELOG.md`, release scripts, tag-triggered workflows, existing tags.
-3. Pick the mode below and tell the user which one applies before changing anything.
+## Requirements: check these first
 
-## Mode: fresh install (no changeset tooling)
+1. A `package.json` with a `version`, a GitHub remote, the `gh` CLI, and `main` as the default
+   branch. PRs land as merge or squash commits. Flag any mismatch before changing anything.
+2. **Node 22.18 or newer** (tested on 22, 24 and 26). The kit has no dependencies. Node runs its
+   TypeScript directly, so there is nothing to install, whatever the package manager. Use the same
+   range in CI.
+3. **ES modules.** `package.json` needs `"type": "module"` or no `type` field. If it says
+   `"type": "commonjs"`, stop and ask: switching it can break the repo's own CommonJS files.
+4. A repo that typechecks must allow `.ts` import extensions: add
+   `"allowImportingTsExtensions": true` (with `noEmit`) to `tsconfig.json`, and include
+   `scripts/*.ts`, `scripts/lib` and `release.config.ts`. Otherwise exclude them from the
+   typecheck.
+5. Deploys: the kit deploys **static sites** to Cloudflare Workers, one Worker per environment,
+   with the `cf` CLI pinned to the version the kit is tested with: `npm install -D cf@1.1.0`. Add
+   `.cloudflare/` (the dry-run and deploy output) to `.gitignore`. A repo whose Worker has code, or that
+   deploys elsewhere, keeps its own deploy job. It uses `release-on-tag.yml` or makes its deploy a
+   job before the Release, still triggered only by the `v*` tag.
 
-1. Copy all non-optional assets to their destinations. Merge the scripts into
-   `package.json`; if a script name collides, show the conflict and ask.
-2. If `package.json` has no `version`, set `0.1.0`. If `CHANGELOG.md` is missing, leave it —
-   the first release creates it.
-3. Create the `skip-changeset` label if missing:
-   `gh label create skip-changeset --description "PR does not need a changeset" --color ededed`
-4. Check for an existing `on: push: tags` workflow. If none, offer the two optional
-   workflows (`release-on-tag.yml` generic GitHub Release; `deploy-on-tag.yml` stub) and
-   explain the scope line. Never write a real deploy step yourself.
-5. Verify: `node scripts/changesets.mjs help` runs, and `changeset:check` passes.
-6. Recommend making the `changeset present` check required in branch protection.
+## Pick the mode, and say which one applies before changing anything
 
-## Mode: migrate (repo has @changesets/cli or a homegrown scheme)
+Look for `.changeset/`, `@changesets/cli`, `CHANGELOG.md`, release scripts, `release-kit v1` or
+`release-kit v2` stamps, tag-triggered workflows and existing tags.
 
-1. Convert any pending notes to the kit's format (`type` / `category` frontmatter +
-   summary-first body) before replacing tooling. Show the converted notes.
-2. Remove the old tooling (`@changesets/cli` dependency, `.changeset/config.json`, old
-   release scripts) and proceed as a fresh install.
-3. Never rewrite `CHANGELOG.md` history — the kit only prepends going forward.
+### Fresh install (no changeset tooling)
 
-## Mode: update (repo already has the kit)
+1. **Areas.** Read the UI (screens, tabs, menus, settings) and propose 4 to 8 areas in the
+   product's own words, with `general` last. Ask the user to confirm them in one question. Put
+   them in `release.config.ts` and in the areas table in `docs/changesets.md`.
+2. Copy the assets, add the scripts, and fill in `release.config.ts`: `product`, `areas`, any
+   `versionFiles` (a JSON file whose `version` people see, such as an app manifest), and
+   `deploy` only if the repo is a static site on Cloudflare. Otherwise delete the `deploy` block,
+   don't copy `ci.yml` or `cloudflare.config.ts`, and copy `release-on-tag.yml`.
+3. With deploys: set the Worker names, domains, account subdomain and assets folder. Adapt the
+   `ADAPT` lines in `ci.yml` (install, checks, build, environment URLs). Keep the
+   `compatibilityDate`, previews off and any `_headers` caching rules the repo already has.
+4. Fill in `docs/changesets.md`. Add a short "Changesets and releases" summary to `AGENTS.md` and
+   `README.md` that links to it.
+5. Create the `skip-changeset` label if it's missing:
+   `gh label create skip-changeset --description "PR does not need a changeset" --color ededed`.
+6. If the repo uses `.agents/skills/`, link this collection's `write-changeset` and
+   `prepare-release` skills there, or copy them in with the repo's names, product and areas.
+7. Verify: `npm run changeset:check`, `node scripts/changesets.ts status`, the repo's own checks,
+   and with deploys `npm run cf:check` after a build.
 
-1. Detect via the `release-kit v<N>` header stamp in `scripts/changesets.mjs`.
-2. Diff each installed file against the asset. Show the drift. Local edits to kit files are
-   a bug by contract — surface them, then overwrite with the canonical copies.
-3. Leave `package.json` scripts, `.changeset/*.md` notes, archives, and all tag-triggered
-   workflows untouched.
+### Migrate (release-kit v1, `@changesets/cli`, or a repo's own fork)
+
+Cookmap, 3D Bench, 3D Portfolio, MyClips and Terminal each grew their own version of this flow.
+Migrating replaces the fork with the kit:
+
+1. Convert every **pending** note to v2 and show the user the converted notes before replacing
+   anything:
+   - `type` stays.
+   - v1's `category` and `issue` go. Choose an `area` from the confirmed list.
+   - The summary and bullets become patch-note lines starting with Added, Fixed, Improved,
+     Changed or Removed, about what people see.
+2. Map the fork's areas to `release.config.ts` (Cookmap's `AREAS`, 3D Portfolio's `world`,
+   `character` and so on), keeping the headings the repo already prints.
+3. Remove the old tooling: `@changesets/cli`, `.changeset/config.json`, and the old
+   `scripts/changesets.*`, `release*.*` and `lib/changesets.*` files with their tests. Drop
+   deploy scripts the kit replaces only when the repo is a static site on `cf`.
+4. Reconcile the workflows. List every workflow triggered by a tag or a release, such as v1's
+   `release-on-tag.yml` or `deploy-on-tag.yml` or a fork's own. Exactly one job may publish the
+   GitHub Release: the kit's `ci.yml` `release` job with deploys, or `release-on-tag.yml`
+   without. Remove or merge the others, and show the user what each one did before removing it.
+   Two publishers would race, and an old deploy-on-tag next to `ci.yml` would deploy twice.
+5. Continue as a fresh install. **Never rewrite `CHANGELOG.md` history or
+   `.changeset/released/`.** The kit only prepends. Existing `vX.Y.Z` tags stay.
+
+### Update (repo already has v2)
+
+1. Diff each verbatim file against its asset. Local edits to a verbatim file are a bug by
+   contract: show the drift, then overwrite with the canonical copy.
+2. Compare the starters against their assets and offer the new parts, such as a new workflow
+   step. Don't overwrite repo-owned content.
+3. Leave pending notes, `.changeset/released/`, `CHANGELOG.md` and tags untouched.
+
+## One-time setup
+
+[SETUP.md](SETUP.md) is the only copy of the setup steps. After the install PR merges, walk the
+user through its Part A one step at a time, then do Part B. Without deploys, do only Part B steps
+5 and 6.
 
 ## Finishing
 
-- Land the install as a normal PR on a branch, and give it a changeset (the kit's first!)
-  or the `skip-changeset` label per the user's preference.
-- Point the user at `/write-changeset` for per-PR notes and `/prepare-release` for cutting
-  releases.
-- Close by restating the scope line and, if no tag-triggered workflow exists, saying so
-  plainly: "pushing a tag currently triggers nothing."
+- Land the install as a normal PR with the `skip-changeset` label. If the repo has unreleased
+  merged work people would notice, offer to backfill pending changesets for it, so the first
+  `npm run release` shows real notes. Put those bullets in the PR description.
+- Point the user at `write-changeset` for per-PR notes and `prepare-release` for releases.
+- The reference install is [brandtam/salish-sea](https://github.com/brandtam/salish-sea) (static
+  site, staging and production on `cf`).
 
 ## Boundaries
 
-- Never deploy, publish, or create tags/releases while installing.
-- Never edit the canonical assets to add repo-specific behavior; if a repo genuinely needs
-  different core behavior, that is a kit version bump in the skills repo, not a fork.
+- Never deploy, push tags, publish GitHub Releases, or create Workers, DNS records, tokens or
+  secrets while installing. The one-time setup after the install PR merges follows
+  [SETUP.md](SETUP.md).
+- Never connect Cloudflare Workers Builds.
+- Never edit a verbatim file to fit one repo. Change this skill's assets, raise the stamp's
+  version, and update every repo from here.
