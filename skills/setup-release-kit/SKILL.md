@@ -61,14 +61,18 @@ With deploys, also add `"cf:check": "node scripts/deploy.ts check"`,
 
 1. A `package.json` with a `version`, a GitHub remote, the `gh` CLI, and `main` as the default
    branch. PRs land as merge or squash commits. Flag any mismatch before changing anything.
-2. **Node 22.18 or newer.** The kit has no dependencies. Node runs its TypeScript directly, so
-   there is nothing to install, whatever the package manager.
-3. A repo that typechecks must allow `.ts` import extensions: add
+2. **Node 22.18 or newer** (tested on 22, 24 and 26). The kit has no dependencies. Node runs its
+   TypeScript directly, so there is nothing to install, whatever the package manager. Use the same
+   range in CI.
+3. **ES modules.** `package.json` needs `"type": "module"` or no `type` field. If it says
+   `"type": "commonjs"`, stop and ask: switching it can break the repo's own CommonJS files.
+4. A repo that typechecks must allow `.ts` import extensions: add
    `"allowImportingTsExtensions": true` (with `noEmit`) to `tsconfig.json`, and include
    `scripts/*.ts`, `scripts/lib` and `release.config.ts`. Otherwise exclude them from the
    typecheck.
-4. Deploys: the kit deploys **static sites** with the pinned `cf` CLI (`cf` in devDependencies)
-   to Cloudflare Workers, one Worker per environment. A repo whose Worker has code, or that
+5. Deploys: the kit deploys **static sites** to Cloudflare Workers, one Worker per environment,
+   with the `cf` CLI pinned to the version the kit is tested with: `npm install -D cf@1.1.0`. Add
+   `.cloudflare/` (the dry-run and deploy output) to `.gitignore`. A repo whose Worker has code, or that
    deploys elsewhere, keeps its own deploy job. It uses `release-on-tag.yml` or makes its deploy a
    job before the Release, still triggered only by the `v*` tag.
 
@@ -114,7 +118,12 @@ Migrating replaces the fork with the kit:
 3. Remove the old tooling: `@changesets/cli`, `.changeset/config.json`, and the old
    `scripts/changesets.*`, `release*.*` and `lib/changesets.*` files with their tests. Drop
    deploy scripts the kit replaces only when the repo is a static site on `cf`.
-4. Continue as a fresh install. **Never rewrite `CHANGELOG.md` history or
+4. Reconcile the workflows. List every workflow triggered by a tag or a release, such as v1's
+   `release-on-tag.yml` or `deploy-on-tag.yml` or a fork's own. Exactly one job may publish the
+   GitHub Release: the kit's `ci.yml` `release` job with deploys, or `release-on-tag.yml`
+   without. Remove or merge the others, and show the user what each one did before removing it.
+   Two publishers would race, and an old deploy-on-tag next to `ci.yml` would deploy twice.
+5. Continue as a fresh install. **Never rewrite `CHANGELOG.md` history or
    `.changeset/released/`.** The kit only prepends. Existing `vX.Y.Z` tags stay.
 
 ### Update (repo already has v2)
@@ -127,7 +136,8 @@ Migrating replaces the fork with the kit:
 
 ## One-time setup to hand to the user
 
-End by listing what only the user can do. Never do these yourself, apart from the label:
+End by listing what only the user can do. Never do these yourself, apart from the label. Without
+deploys, the list is only items 4 and 5, with **changeset present** as the one required check.
 
 1. A Cloudflare API token from the "Edit Cloudflare Workers" template, scoped to the account and
    to each custom domain's zone.

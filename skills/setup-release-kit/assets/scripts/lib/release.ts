@@ -17,10 +17,8 @@ import {
   CHANGESET_DIR,
   RELEASED_DIR,
   extractChangelogSection,
-  generateChangelogEntry,
   latestChangelogVersion,
   parseChangeset,
-  type Changeset,
 } from './changesets.ts'
 
 export interface ReleaseCommit {
@@ -117,28 +115,45 @@ export function readReleaseCommit(root: string, commit: string): ReleaseCommit {
 }
 
 /**
- * The changelog is generated, never edited. Regenerate the section from the notes the release
- * archived and require an exact match, so the GitHub Release carries the authors' words.
+ * The changelog is generated, never edited. Compare the section's bullets with the notes the
+ * release archived, word for word, so the GitHub Release carries the authors' words. Headings and
+ * their order come from release.config.ts at release time, so a later area rename doesn't matter.
  */
 function assertNotesMatchChangesets(root: string, commit: string, version: string, notes: string) {
   const dir = posix.join(RELEASED_DIR, version)
   if (!gitSucceeds(['cat-file', '-e', `${commit}:${dir}`], root)) {
     throw new Error(`${dir} is missing, so the ${version} notes cannot be checked`)
   }
-  const changesets = listFiles(root, commit, dir)
+  const archived = listFiles(root, commit, dir)
     .filter((file) => file.endsWith('.md'))
-    .sort((a, b) => a.localeCompare(b))
-    .map((file) => {
-      const { changeset, errors } = parseChangeset(file, show(root, commit, `${dir}/${file}`) ?? '')
-      if (!changeset || errors.length)
-        throw new Error(`Invalid archived changeset:\n${errors.join('\n')}`)
-      return changeset as Changeset
+    .flatMap((file) => {
+      // Archived notes passed the check when they were released. Their area may since have been
+      // renamed, so only the lines matter here.
+      const { changeset } = parseChangeset(file, show(root, commit, `${dir}/${file}`) ?? '')
+      if (!changeset) throw new Error(`${dir}/${file} is not a changeset`)
+      return changeset.lines.map(({ text, details }) =>
+        [`- ${text}`, ...details.map((d) => `  - ${d}`)].join('\n'),
+      )
     })
-  const date = notes.match(/^## \S+ - (\S+)/)?.[1]
-  const expected = generateChangelogEntry(version, changesets, { date }).trim()
-  if (expected !== notes) {
+  const published = noteBlocks(notes)
+  if (
+    published === null ||
+    JSON.stringify([...published].sort()) !== JSON.stringify([...archived].sort())
+  ) {
     throw new Error(`the CHANGELOG.md section for ${version} differs from the notes in ${dir}`)
   }
+}
+
+/** The `- ` lines of a changelog section, each with its `  - ` sub-points. Null for stray text. */
+function noteBlocks(section: string): string[] | null {
+  const blocks: string[] = []
+  for (const line of section.split('\n')) {
+    if (!line.trim() || /^#{2,3} /.test(line)) continue
+    if (line.startsWith('- ')) blocks.push(line)
+    else if (line.startsWith('  - ') && blocks.length) blocks[blocks.length - 1] += `\n${line}`
+    else return null
+  }
+  return blocks
 }
 
 export interface TagPlan extends ReleaseCommit {

@@ -483,6 +483,23 @@ describe('tag verification', () => {
     assert.throws(() => verifyTagForDeploy(local, 'v0.1.1'), expected)
   })
 
+  test('still passes when an area was renamed or retired after its notes were written', () => {
+    const { local } = createRepo()
+    mergeFeature(local, 'add-tug', changeset('- Added a tug'))
+    mergeRelease(local, () => {
+      const note = join(local, '.changeset/released/0.1.1/add-tug.md')
+      writeFileSync(note, readFileSync(note, 'utf-8').replace('area: app', 'area: retired'))
+      const log = join(local, 'CHANGELOG.md')
+      writeFileSync(log, readFileSync(log, 'utf-8').replace('### App', '### Retired'))
+    })
+    assert.equal(planReleaseTag(local).version, '0.1.1')
+    tag(local, 'v0.1.1')
+    assert.equal(
+      verifyTagForDeploy(local, 'v0.1.1').notes,
+      '## 0.1.1 - 2026-12-16\n\n### Retired\n\n- Added a tug',
+    )
+  })
+
   test('rejects a tag that does not match the version, the checkout or the format', () => {
     const { local } = releasedRepo()
     tag(local, 'v9.9.9')

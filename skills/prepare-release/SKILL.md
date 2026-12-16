@@ -17,6 +17,12 @@ own flow is in `docs/changesets.md`. The deploy targets are in `release.config.t
 Never edit `CHANGELOG.md`, the version or `.changeset/released/` by hand, and never run the
 underlying git steps yourself: the scripts are the release.
 
+## Which step
+
+A release PR that has merged but isn't tagged yet means Step 2: when the user asks to tag, ship or
+publish it, or `npm run release:tag` finds an untagged release, run the first checks and go
+straight to Step 2. Otherwise start at Step 1.
+
 ## First checks
 
 1. No release tooling → stop: say the repo has no changeset release tooling and suggest
@@ -24,24 +30,24 @@ underlying git steps yourself: the scripts are the release.
    commands, and mention `setup-release-kit` can migrate it.
 2. `git switch main && git pull --ff-only`, and check the tree is clean. The scripts refuse any
    other branch, a dirty tree, or a main out of step with origin.
-3. `ls .changeset/*.md` (README.md doesn't count). None pending → stop: "There are no pending
-   changesets, so there is nothing to release."
-4. CI on main is green: `gh run list --branch main --limit 5`. If the latest run failed, say so and
+3. CI on main is green: `gh run list --branch main --limit 5`. If the latest run failed, say so and
    stop until it's fixed.
-5. With deploys, every merge to main already updated staging. Suggest the user checks it there
+4. With deploys, every merge to main already updated staging. Suggest the user checks it there
    first. Their call.
 
 ## Step 1: the release PR
 
-1. `npm run release` (dry run). Show the user the pending changesets, the version change
+1. `ls .changeset/*.md` (README.md doesn't count). None pending → stop: "There are no pending
+   changesets, so there is nothing to release." Step 2 doesn't need pending notes.
+2. `npm run release` (dry run). Show the user the pending changesets, the version change
    (`0.4.2 → 0.5.0 (minor)`, highest type wins) and the changelog preview **word for word**, since
    that is exactly what will publish.
-2. If a note reads badly, fix it in its `.changeset/*.md` through a normal PR first. Don't edit the
+3. If a note reads badly, fix it in its `.changeset/*.md` through a normal PR first. Don't edit the
    generated changelog.
-3. Ask: "Open the vX.Y.Z release PR?" Only on a yes: `npm run release -- --yes`. It makes
+4. Ask: "Open the vX.Y.Z release PR?" Only on a yes: `npm run release -- --yes`. It makes
    `release/vX.Y.Z`, uses up the changesets, commits `chore(release): vX.Y.Z`, pushes and opens a
    PR labelled `skip-changeset`.
-4. Check that PR's diff holds only `package.json`, the lockfile, any `versionFiles`,
+5. Check that PR's diff holds only `package.json`, the lockfile, any `versionFiles`,
    `CHANGELOG.md` and `.changeset/`. Give the user its link. They merge it once CI is green. Don't
    merge it yourself unless they ask.
 
@@ -77,4 +83,4 @@ See `references/release-workflow.md`. In short:
 - Never pass `--yes` without the user's yes for that step, in this conversation.
 - Never create, move or delete tags, or publish GitHub Releases, by hand. CI publishes the Release.
 - Never deploy by hand unless the user asks for the manual fallback in `docs/changesets.md`.
-- No pending changesets means no release. Don't invent notes to make one.
+- No pending changesets means no new release PR. Don't invent notes to make one.
