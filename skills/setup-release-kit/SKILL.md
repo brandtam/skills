@@ -134,23 +134,11 @@ Migrating replaces the fork with the kit:
    step. Don't overwrite repo-owned content.
 3. Leave pending notes, `.changeset/released/`, `CHANGELOG.md` and tags untouched.
 
-## One-time setup to hand to the user
+## One-time setup
 
-End by listing what only the user can do. Never do these yourself, apart from the label. Without
-deploys, the list is only items 4 and 5, with **changeset present** as the one required check.
-
-1. A Cloudflare API token from the "Edit Cloudflare Workers" template, scoped to the account and
-   to each custom domain's zone.
-2. The repository **variable** `CLOUDFLARE_ACCOUNT_ID`, and the **secret** `CLOUDFLARE_API_TOKEN`
-   in each environment.
-3. GitHub Environments `staging` (branch `main`) and `production` (tags `v*` only). A private repo
-   needs GitHub Pro or a paid org plan for environments. Otherwise the token goes in a repository
-   secret, and only the workflow keeps production to tags.
-4. The `skip-changeset` label, if you couldn't create it.
-5. Required checks on `main`: **changeset present**, and **checks** with deploys.
-6. Custom domains: `cf` attaches each target's domains on its first deploy and replaces
-   conflicting DNS records without asking. Have the user check new hostnames first.
-7. Don't connect Cloudflare Workers Builds, or a merge would deploy production without a tag.
+[SETUP.md](SETUP.md) is the only copy of the setup steps. After the install PR merges, walk the
+user through its Part A one step at a time, then do Part B. Without deploys, do only Part B steps
+5 and 6.
 
 ## Finishing
 
@@ -164,7 +152,8 @@ deploys, the list is only items 4 and 5, with **changeset present** as the one r
 ## Boundaries
 
 - Never deploy, push tags, publish GitHub Releases, or create Workers, DNS records, tokens or
-  secrets while installing.
+  secrets while installing. The one-time setup after the install PR merges follows
+  [SETUP.md](SETUP.md).
 - Never connect Cloudflare Workers Builds.
 - Never edit a verbatim file to fit one repo. Change this skill's assets, raise the stamp's
   version, and update every repo from here.

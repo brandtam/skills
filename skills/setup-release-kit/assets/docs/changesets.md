@@ -198,14 +198,6 @@ production from an untagged commit.
 
 ### One-time setup
 
-- The repo label `skip-changeset`. `release` labels its PR with it.
-- The repository **variable** `CLOUDFLARE_ACCOUNT_ID`.
-- GitHub Environments `staging` (deployment branch `main`) and `production` (deployment tags `v*`
-  only), each with the **secret** `CLOUDFLARE_API_TOKEN`. Private repos need GitHub Pro (or a
-  paid org plan) for environments. Without it, store the token as a repository secret. The
-  workflow still deploys production only from a `v*` tag.
-- A Cloudflare API token from the "Edit Cloudflare Workers" template, with each custom domain's
-  zone included so deploys can keep or attach their domains. `cf` replaces conflicting DNS records
-  without asking, so check a new hostname has no record you want to keep.
-- Make **changeset present** and **checks** required checks on `main`.
-- Don't connect Cloudflare Workers Builds, or a merge would ship without the tag.
+Follow [SETUP.md](https://github.com/brandtam/skills/blob/main/skills/setup-release-kit/SETUP.md)
+in the `setup-release-kit` skill. It is the only copy of the steps: the Cloudflare API token, the
+GitHub environments, variable, secret, label and required checks, and the first staging deploy.
