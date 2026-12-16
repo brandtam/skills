@@ -47,9 +47,9 @@ cp -R skills/write-commit ~/.codex/skills/
 
 | Skill | Description |
 |-------|-------------|
-| [setup-release-kit](skills/setup-release-kit) | Install or upgrade the portable changeset-and-release workflow in a repo — the kit ends at the pushed tag; deploys stay repo-owned. |
-| [prepare-release](skills/prepare-release) | Cut a release from pending changesets — version preview, changelog, archived notes, tag / GitHub Release steps. |
-| [write-changeset](skills/write-changeset) | Write or update a changeset for a PR or branch (workflow installed by setup-release-kit). |
+| [setup-release-kit](skills/setup-release-kit) | Install, migrate to or update release-kit v2 in a repo: patch-note changesets, a generated changelog, a release PR and tag, and optional staging and production deploys with `cf`. |
+| [prepare-release](skills/prepare-release) | Cut a release from pending changesets: preview the version and notes, open the release PR, then push the tag that ships it. |
+| [write-changeset](skills/write-changeset) | Write or update a PR's changeset as patch notes about what people see (workflow installed by setup-release-kit). |
 | [write-commit](skills/write-commit) | Generate structured commit messages and optionally commit, honoring templates and requiring approval. |
 | [write-pr](skills/write-pr) | Generate a PR title and body, honoring the repo's PR template with a built-in fallback, requiring approval before push/create. |
 | [uat](skills/uat) | Run a user-acceptance-testing session — collect observations, grill for decisions, generate a PRD. |
@@ -67,10 +67,15 @@ It installs [`skills-ref`](https://github.com/agentskills/agentskills/tree/main/
 
 ## Releases
 
-This repo dogfoods its own [setup-release-kit](skills/setup-release-kit): every PR carries a
-changeset in `.changeset/` (or the `skip-changeset` label), CI gates on it, and releases go
-through `npm run release` → merge → `npm run release:tag`. The scripts are zero-dependency —
-there is still nothing to `npm install`. Run the kit's tests with `npm test`.
+`setup-release-kit` holds **release-kit v2**, the one changeset-and-release workflow every personal
+repo uses. It has no dependencies: Node 22.18 or newer runs its TypeScript directly. Run its tests
+with `npm test`. CI runs them too. [brandtam/salish-sea](https://github.com/brandtam/salish-sea) is
+the reference install.
+
+This repo itself still releases with release-kit v1 (`scripts/*.mjs`, `category:` changesets):
+every PR carries a changeset in `.changeset/` (or the `skip-changeset` label), and releases go
+through `npm run release` → merge → `npm run release:tag`. Moving it to v2 is a follow-up, once the
+open PRs with v1 changesets have merged.
 
 ## Layout
 
