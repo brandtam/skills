@@ -4,7 +4,7 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
-		"test": "node --test 'skills/setup-release-kit/tests/*.test.mjs'",
+		"test": "node --test 'skills/setup-release-kit/tests/*.test.ts'",
 		"changeset": "node scripts/changesets.mjs",
 		"changeset:add": "node scripts/changesets.mjs add",
 		"changeset:status": "node scripts/changesets.mjs status",
