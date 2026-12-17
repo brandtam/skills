@@ -22,6 +22,6 @@ export default {
     general: 'General',
   },
 
-  /** JSON files whose `version` follows package.json. package-lock.json is handled automatically. */
+  /** Other files whose version follows package.json (JSON, Cargo.toml, pyproject.toml, Cargo.lock). */
   versionFiles: [],
 } as const satisfies ReleaseConfig
