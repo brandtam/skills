@@ -398,6 +398,7 @@ describe('release CLI', () => {
     assert.equal(result.status, 0, result.stderr)
     assert.match(result.stdout, /\[minor\/settings\] add-ferries\.md/)
     assert.match(result.stdout, /Version: 0\.1\.0 → 0\.2\.0 \(minor\)/)
+    assert.match(result.stdout, /Version files: package\.json, package-lock\.json\n/)
     assert.match(result.stdout, /## 0\.2\.0 - \d{4}-\d\d-\d\d\n\n### Settings\n\n- Added ferries/)
     assert.match(result.stdout, /Dry run\..*release\/v0\.2\.0 PR/)
     assert.deepEqual(state(local), before)

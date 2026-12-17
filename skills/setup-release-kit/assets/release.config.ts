@@ -20,8 +20,17 @@ export default {
     general: 'General',
   },
 
-  /** JSON files whose `version` follows package.json, such as an app manifest people see. */
+  /**
+   * Other files whose version follows package.json, such as an app manifest people see: JSON
+   * (`version`), Cargo.toml or pyproject.toml, and Cargo.lock for the repo's own crates.
+   */
   versionFiles: [],
+
+  /**
+   * Without a `deploy` block: set to true when the repo's own workflow deploys production from the
+   * tag, so the release scripts say so.
+   */
+  // tagDeploys: true,
 
   /**
    * Optional: deploy a static folder with the `cf` CLI, staging from `main` and production from a

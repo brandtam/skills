@@ -3,7 +3,7 @@ name: setup-release-kit
 description: Install, migrate to or upgrade release-kit v2 in a repo. It adds patch-note changesets per PR, a CI gate, a generated CHANGELOG.md, a release PR and an annotated vX.Y.Z tag, and optionally staged Cloudflare deploys (main to staging, tag to production) that publish the GitHub Release. Use when the user asks to set up, add, install, migrate to or update the release kit, changesets, the changelog, versioning, releases or staged deploys in a repository.
 license: MIT
 metadata:
-  version: "2.0.0"
+  version: "2.1.0"
 ---
 
 # Setup Release Kit
@@ -20,7 +20,7 @@ and CI then publishes the GitHub Release from that changelog section, word for w
 
 ## What gets installed
 
-Files marked **verbatim** are identical in every repo and carry a `release-kit v2` stamp. Never
+Files marked **verbatim** are identical in every repo and carry a `release-kit v2.x` stamp naming the kit version. Never
 customize them: a repo that needs different behavior is a kit change in this skill. Files marked
 **starter** belong to the repo once copied.
 
@@ -74,7 +74,9 @@ With deploys, also add `"cf:check": "node scripts/deploy.ts check"`,
    with the `cf` CLI pinned to the version the kit is tested with: `npm install -D cf@1.1.0`. Add
    `.cloudflare/` (the dry-run and deploy output) to `.gitignore`. A repo whose Worker has code, or that
    deploys elsewhere, keeps its own deploy job. It uses `release-on-tag.yml` or makes its deploy a
-   job before the Release, still triggered only by the `v*` tag.
+   job before the Release, still triggered only by the `v*` tag, running
+   `node scripts/release-notes.ts verify` first. Set `tagDeploys: true` in `release.config.ts` so
+   `release` and `release:tag` say the tag deploys production.
 
 ## Pick the mode, and say which one applies before changing anything
 
@@ -87,7 +89,10 @@ Look for `.changeset/`, `@changesets/cli`, `CHANGELOG.md`, release scripts, `rel
    product's own words, with `general` last. Ask the user to confirm them in one question. Put
    them in `release.config.ts` and in the areas table in `docs/changesets.md`.
 2. Copy the assets, add the scripts, and fill in `release.config.ts`: `product`, `areas`, any
-   `versionFiles` (a JSON file whose `version` people see, such as an app manifest), and
+   `versionFiles` (other files that carry the version: a JSON manifest's `version`, a TOML
+   manifest such as `Cargo.toml` or `pyproject.toml`, and `Cargo.lock` for the repo's own crates.
+   Each must be at the current version. Only the version changes, so files keep their own
+   formatting), and
    `deploy` only if the repo is a static site on Cloudflare. Otherwise delete the `deploy` block,
    don't copy `ci.yml` or `cloudflare.config.ts`, and copy `release-on-tag.yml`.
 3. With deploys: set the Worker names, domains, account subdomain and assets folder. Adapt the
@@ -133,6 +138,10 @@ Migrating replaces the fork with the kit:
 2. Compare the starters against their assets and offer the new parts, such as a new workflow
    step. Don't overwrite repo-owned content.
 3. Leave pending notes, `.changeset/released/`, `CHANGELOG.md` and tags untouched.
+4. From v2.0 to v2.1: a repo that deploys from the tag with its own workflow sets
+   `tagDeploys: true`. A repo that bumped other files by hand, such as `Cargo.toml`, lists them in
+   `versionFiles`. v2.1 keeps each file's indentation, so drop any formatter exception that was
+   added for `package.json`.
 
 ## One-time setup
 
