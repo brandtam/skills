@@ -73,10 +73,12 @@ repo uses. It has no dependencies: Node 22.18 or newer runs its TypeScript direc
 with `npm test`. CI runs them too. [brandtam/salish-sea](https://github.com/brandtam/salish-sea) is
 the reference install.
 
-This repo itself still releases with release-kit v1 (`scripts/*.mjs`, `category:` changesets):
-every PR carries a changeset in `.changeset/` (or the `skip-changeset` label), and releases go
-through `npm run release` → merge → `npm run release:tag`. Moving it to v2 is a follow-up, once the
-open PRs with v1 changesets have merged.
+This repo releases with release-kit v2 as well, copied from the kit's own assets. Every PR that
+changes what people using the skills would notice carries a patch-note changeset in `.changeset/`
+(or the `skip-changeset` label). `npm run changeset:add` writes one and `npm run changeset:check-pr`
+runs the same check as CI. `npm run release` opens the release PR, and after it merges
+`npm run release:tag` pushes the `vX.Y.Z` tag, which publishes the GitHub Release.
+[docs/changesets.md](docs/changesets.md) covers the format, the areas and the release steps.
 
 ## Layout
 
@@ -87,10 +89,12 @@ open PRs with v1 changesets have merged.
 skills/
   <name>/SKILL.md    # one self-contained, spec-compliant folder per skill
 .changeset/          # pending release notes (one per PR)
-scripts/             # the release kit, installed by /setup-release-kit
+scripts/             # release-kit v2, copied verbatim from skills/setup-release-kit/assets
+release.config.ts    # this repo's release settings: product name and areas
+docs/changesets.md   # how changesets and releases work here
 install.sh           # copy skills into a skills directory (bash, no npm)
 validate.sh          # validate skills against the Agent Skills spec
-.github/workflows/   # CI: runs validation on push/PR
+.github/workflows/   # CI: validation and kit tests, the Changeset check, the Release on a tag
 INSTALL.html         # illustrated walkthrough
 ```
 
