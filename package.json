@@ -1,17 +1,17 @@
 {
-	"name": "brandtam-skills",
-	"version": "0.2.0",
-	"private": true,
-	"type": "module",
-	"scripts": {
-		"test": "node --test 'skills/setup-release-kit/tests/*.test.ts'",
-		"changeset": "node scripts/changesets.ts",
-		"changeset:add": "node scripts/changesets.ts add",
-		"changeset:status": "node scripts/changesets.ts status",
-		"changeset:check": "node scripts/changesets.ts validate",
-		"changeset:check-pr": "node scripts/changesets.ts validate --branch-only --require-pending",
-		"changeset:version": "node scripts/changesets.ts version",
-		"release": "node scripts/release.ts",
-		"release:tag": "node scripts/release-tag.ts"
-	}
+  "name": "brandtam-skills",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test 'skills/setup-release-kit/tests/*.test.ts'",
+    "changeset": "node scripts/changesets.ts",
+    "changeset:add": "node scripts/changesets.ts add",
+    "changeset:status": "node scripts/changesets.ts status",
+    "changeset:check": "node scripts/changesets.ts validate",
+    "changeset:check-pr": "node scripts/changesets.ts validate --branch-only --require-pending",
+    "changeset:version": "node scripts/changesets.ts version",
+    "release": "node scripts/release.ts",
+    "release:tag": "node scripts/release-tag.ts"
+  }
 }
