@@ -367,6 +367,7 @@ DEST=~/.claude/skills ./install.sh    # Claude Code">copy</button></div>
         <tr><td class="k">write-commit</td><td>Generate structured commit messages and optionally commit — honors templates, requires your approval before committing.</td></tr>
         <tr><td class="k">uat</td><td>Run a user-acceptance-testing session: collect observations, grill for decisions, then generate a PRD.</td></tr>
         <tr><td class="k">resurrect-project</td><td>Revive a dormant project — survey the code as historical signal, interview on today's intent, scaffold a rewrite plan.</td></tr>
+        <tr><td class="k">sculpt-likeness</td><td>Sculpt a recognizable 3D face from reference photos in Blender and check the smile in motion.</td></tr>
       </table>
     </section>
 
@@ -383,6 +384,7 @@ DEST=~/.claude/skills ./install.sh    # Claude Code">copy</button></div>
   <span class="d">write-commit/</span>      SKILL.md
   <span class="d">uat/</span>               SKILL.md
   <span class="d">resurrect-project/</span> SKILL.md  flows/  references/  templates/
+  <span class="d">sculpt-likeness/</span>   SKILL.md  agents/  scripts/
 install.sh           <span class="cm"># copies skills/* into a skills dir (path B, bash, no npm)</span>
 validate.sh          <span class="cm"># checks skills against the Agent Skills spec (python, no npm)</span>
 <span class="d">.github/workflows/</span>   <span class="cm"># CI: runs spec validation on every push / PR</span>

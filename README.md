@@ -55,6 +55,7 @@ cp -R skills/write-commit ~/.codex/skills/
 | [clean-repo](skills/clean-repo) | Clear out leftover worktrees, local and remote branches and Neon branch databases, proving each merged and asking before any deletion. |
 | [uat](skills/uat) | Run a user-acceptance-testing session — collect observations, grill for decisions, generate a PRD. |
 | [resurrect-project](skills/resurrect-project) | Revive a dormant project — survey the code, interview on today's intent, scaffold a rewrite plan. |
+| [sculpt-likeness](skills/sculpt-likeness) | Sculpt a recognizable 3D face from reference photos in Blender and check the smile in motion. |
 
 ## Validate
 
