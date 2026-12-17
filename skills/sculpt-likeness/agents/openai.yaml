@@ -1,0 +1,4 @@
+interface:
+  display_name: "Sculpt a Likeness"
+  short_description: "Build recognizable 3D faces from reference photos"
+  default_prompt: "Use $sculpt-likeness to model this person from my photos and check their smile in motion."
