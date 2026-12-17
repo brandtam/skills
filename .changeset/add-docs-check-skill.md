@@ -1,10 +1,9 @@
 ---
 type: minor
-category: Added
+area: branches
 ---
 
-Add the docs-check skill for diff-driven documentation maintenance
-
-- Diffs the current branch against the default branch and classifies each change by who can observe it: end users, developers, or nobody
-- Flags existing doc pages the diff makes stale and proposes new pages per the host repo's docs conventions
-- Reports "no docs needed" explicitly with a reason instead of staying silent or inventing pages
+- Added the docs-check skill, which reads a branch's changes against the default branch and keeps the docs in step, including:
+  - Each change sorted by who can see it: end users, developers or nobody
+  - Existing doc pages the change makes stale, and new pages proposed in the repo's own docs conventions
+  - An explicit "no docs needed", with the reason, instead of silence or invented pages

@@ -1,44 +1,54 @@
-# release-kit v1 — OPTIONAL companion workflow (repo-agnostic).
+# release-kit v2 — canonical source: brandtam/skills (skills/setup-release-kit). Copied verbatim.
 #
-# Publishes a GitHub Release when a `vX.Y.Z` tag lands, with notes copied from that
-# version's CHANGELOG.md section. This is the only downstream step generic enough for
-# the kit to offer; deploys/publishes stay repo-specific.
-#
-# If this repo has its own deploy workflow, fold this job in as its LAST step instead
-# (release after a successful deploy), and delete this file.
+# For repos WITHOUT the kit's `cf` deploys (no `deploy` in release.config.ts): publishes the GitHub
+# Release when `npm run release:tag` pushes a `vX.Y.Z` tag. Repos that use the kit's ci.yml don't
+# need this file: ci.yml publishes the Release after production deploys. If the repo deploys some
+# other way, make that deploy a job before `publish` and add it to `needs`.
 name: Release
 
 on:
   push:
-    tags: ['v*.*.*']
+    tags: ['v*']
 
 permissions:
-  contents: write # create the GitHub Release
+  contents: read
 
 jobs:
-  github-release:
-    runs-on: ubuntu-latest
+  publish:
+    name: publish GitHub Release
+    if: github.event.deleted != true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          # Check out the commit directly so checkout keeps the annotated tag object.
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
 
-      - name: Extract this version's CHANGELOG section
-        run: |
-          VERSION="${GITHUB_REF_NAME#v}"
-          awk -v ver="$VERSION" '
-            $0 ~ "^## " ver " " { found=1; next }
-            found && /^## / { exit }
-            found { print }
-          ' CHANGELOG.md > /tmp/notes.md
-          if ! [ -s /tmp/notes.md ]; then
-            echo "No CHANGELOG.md section for $VERSION — release notes will be minimal." >&2
-            echo "See CHANGELOG.md." > /tmp/notes.md
-          fi
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 24
 
-      - name: Create GitHub Release
+      # The tag must be an annotated vX.Y.Z on a release commit whose notes match its released
+      # changesets. The notes are that CHANGELOG.md section, word for word. There is no fallback
+      # to notes generated from commits.
+      - name: Publish the GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" \
-            --repo "$GITHUB_REPOSITORY" \
-            --title "$GITHUB_REF_NAME" \
-            --notes-file /tmp/notes.md
+          set -euo pipefail
+          node scripts/release-notes.ts verify "$GITHUB_REF_NAME"
+          node scripts/release-notes.ts notes "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
+          if draft="$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft 2>/dev/null)"; then
+            if [[ "$draft" == true ]]; then
+              gh release edit "$GITHUB_REF_NAME" --draft=false --verify-tag --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"
+            else
+              echo "Release $GITHUB_REF_NAME is already published, so skipping."
+            fi
+          else
+            gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"
+          fi
