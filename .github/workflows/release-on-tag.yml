@@ -1,4 +1,4 @@
-# release-kit v2 — canonical source: brandtam/skills (skills/setup-release-kit). Copied verbatim.
+# release-kit v2.1 — canonical source: brandtam/skills (skills/setup-release-kit). Copied verbatim.
 #
 # For repos WITHOUT the kit's `cf` deploys (no `deploy` in release.config.ts): publishes the GitHub
 # Release when `npm run release:tag` pushes a `vX.Y.Z` tag. Repos that use the kit's ci.yml don't
