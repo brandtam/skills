@@ -51,7 +51,7 @@ cp -R skills/write-commit ~/.codex/skills/
 | [prepare-release](skills/prepare-release) | Cut a release from pending changesets: preview the version and notes, open the release PR, then push the tag that ships it. |
 | [write-changeset](skills/write-changeset) | Write or update a PR's changeset as patch notes about what people see (workflow installed by setup-release-kit). |
 | [write-commit](skills/write-commit) | Generate structured commit messages and optionally commit, honoring templates and requiring approval. |
-| [write-pr](skills/write-pr) | Generate a PR title and body, honoring the repo's PR template with a built-in fallback, requiring approval before push/create. |
+| [write-pr](skills/write-pr) | Write a PR as short bullets that prove every claim, blocking shortcuts and deferred work, with approval before push/create. |
 | [clean-repo](skills/clean-repo) | Clear out leftover worktrees, local and remote branches and Neon branch databases, proving each merged and asking before any deletion. |
 | [uat](skills/uat) | Run a user-acceptance-testing session — collect observations, grill for decisions, generate a PRD. |
 | [resurrect-project](skills/resurrect-project) | Revive a dormant project — survey the code, interview on today's intent, scaffold a rewrite plan. |
