@@ -154,7 +154,8 @@ user through its Part A one step at a time, then do Part B. Without deploys, do 
 - Land the install as a normal PR with the `skip-changeset` label. If the repo has unreleased
   merged work people would notice, offer to backfill pending changesets for it, so the first
   `npm run release` shows real notes. Put those bullets in the PR description.
-- Point the user at `write-changeset` for per-PR notes and `prepare-release` for releases.
+- Point the user at `write-changeset` for per-PR notes, `write-pr` for PR bodies and
+  `prepare-release` for releases.
 - The reference install is [brandtam/salish-sea](https://github.com/brandtam/salish-sea) (static
   site, staging and production on `cf`).
 
